@@ -1,178 +1,49 @@
-import logging
-import os
-from datetime import datetime
-from pprint import pformat
-
-from ollama import chat, ChatResponse
-from tools import add, subtract, multiply, divide
+from agent.agent import Agent
+from tools import TOOLS
 
 
-def setup_logger():
-	os.makedirs("logs", exist_ok=True)
+SYSTEM_PROMPT = """
+	You are an AI assistant with access to tools.
 
-	timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-	log_file = f"logs/session_{timestamp}.log"
+	Available tools include:
+	- addition
+	- subtraction
+	- multiplication
+	- division
+	- current date
+	- current time
 
-	logging.basicConfig(
-		filename=log_file,
-		level=logging.INFO,
-		format="%(asctime)s\n%(message)s\n",
-		datefmt="%Y-%m-%d %H:%M:%S"
-	)
+	Rules:
 
-	return logging.getLogger(__name__), log_file
-
-
-def log_messages(messages):
-	logging.info(
-		"MESSAGES:\n%s",
-		pformat(messages, sort_dicts=False)
-	)
-
-
-def ask_llm(
-	model: str,
-	messages: list[dict],
-	tools: list | None = None
-) -> ChatResponse:
-
-	response: ChatResponse = chat(
-		model=model,
-		messages=messages,
-		tools=tools,
-	)
-
-	return response
-
-
-def execute_tools(
-	messages: list[dict],
-	response: ChatResponse,
-	tools: dict
-) -> None:
-
-	messages.append(response.message)
-
-	for tool_call in response.message.tool_calls:
-
-		function_name = tool_call.function.name
-		function_args = tool_call.function.arguments
-
-		print("-------------")
-		print("Tool:", function_name)
-		print("Arguments:", function_args)
-
-		if function_name not in tools:
-			tool_result = (
-				f"Tool error: unknown tool '{function_name}'"
-			)
-		elif any(
-			isinstance(value, dict)
-			for value in function_args.values()
-		):
-			tool_result = (
-				"Tool error: arguments must contain actual "
-				"values, not another tool call. "
-				"Execute the inner tool first."
-			)
-		else:
-			try:
-				tool_result = tools[function_name](
-					**function_args
-				)
-			except Exception as e:
-				tool_result = f"Tool error: {e}"
-
-		messages.append({
-			"role": "tool",
-			"tool_name": function_name,
-			"content": str(tool_result)
-		})
+	1. For every arithmetic operation, use the mathematical tools.
+	2. Never perform arithmetic yourself.
+	3. For complex expressions, break them into sequential tool calls.
+	4. Wait for the result of a tool before using it in another operation.
+	5. Tool arguments must contain actual values.
+	6. Treat tool results as authoritative.
+	7. Do not recalculate tool results yourself.
+"""
 
 
 def main():
 
-	logger, log_file = setup_logger()
+    agent = Agent(
+        model="qwen3:8b",
+        tools=TOOLS,
+        system_prompt=SYSTEM_PROMPT
+    )
 
-	model = "qwen3:8b"
+    while True:
 
-	tools = {
-		"add": add,
-		"subtract": subtract,
-		"multiply": multiply,
-		"divide": divide
-	}
+        user_input = input("User: ")
 
-	messages = [
-		{
-			"role": "system",
-			"content": """
-				You are a mathematical assistant.
+        if user_input == "/quit":
+            break
 
-				You have access to mathematical tools for:
-				- addition
-				- subtraction
-				- multiplication
-				- division
+        response = agent.run(user_input)
 
-				Rules:
-				1. For every arithmetic operation, you MUST use a mathematical tool.
-				2. Never perform arithmetic yourself.
-				3. Never estimate or mentally calculate an arithmetic result.
-				4. For complex expressions, break the expression into sequential tool calls.
-				5. Wait for the result of a tool call before using that result in another tool call.
-				6. Tool arguments must always be actual numeric values, never another tool call.
-				7. Treat tool results as authoritative.
-				8. Do not recalculate or verify a tool result yourself.
-				9. Continue calling tools until the entire expression has been evaluated.
-				10. Only provide the final answer after all required tool calls are complete.
-			"""
-		}
-	]
-
-	log_messages(messages)
-
-	while True:
-
-		inp = input("User: ")
-
-		if inp == "/quit":
-			break
-
-		messages.append({
-			"role": "user",
-			"content": inp
-		})
-
-		log_messages(messages)
-
-		while True:
-
-			response = ask_llm(
-				model,
-				messages,
-				list(tools.values())
-			)
-
-			if response.message.tool_calls:
-
-				execute_tools(
-					messages,
-					response,
-					tools
-				)
-
-				log_messages(messages)
-
-			else:
-
-				messages.append(response.message)
-
-				log_messages(messages)
-
-				print(f"LLM: {response.message.content}\n")
-				break
+        print(f"LLM: {response}\n")
 
 
 if __name__ == "__main__":
-	main()
+    main()
