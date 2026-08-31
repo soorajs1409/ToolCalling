@@ -1,8 +1,6 @@
 from ollama import ChatResponse
 from pydantic import ValidationError
 
-from schemas.arithmetic import TwoNumbers
-
 def execute_tools(
 	messages: list[dict],
 	response: ChatResponse,
