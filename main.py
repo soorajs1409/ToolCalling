@@ -8,82 +8,102 @@ from tools import add, subtract, multiply, divide
 
 
 def setup_logger():
-    os.makedirs("logs", exist_ok=True)
+	os.makedirs("logs", exist_ok=True)
 
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    log_file = f"logs/session_{timestamp}.log"
+	timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+	log_file = f"logs/session_{timestamp}.log"
 
-    logging.basicConfig(
-        filename=log_file,
-        level=logging.INFO,
-        format="%(asctime)s\n%(message)s\n",
-        datefmt="%Y-%m-%d %H:%M:%S"
-    )
+	logging.basicConfig(
+		filename=log_file,
+		level=logging.INFO,
+		format="%(asctime)s\n%(message)s\n",
+		datefmt="%Y-%m-%d %H:%M:%S"
+	)
 
-    return logging.getLogger(__name__), log_file
+	return logging.getLogger(__name__), log_file
 
 
 def log_messages(messages):
-    logging.info(
-        "MESSAGES:\n%s",
-        pformat(messages, sort_dicts=False)
-    )
+	logging.info(
+		"MESSAGES:\n%s",
+		pformat(messages, sort_dicts=False)
+	)
 
 
 def ask_llm(
-    model: str,
-    messages: list[dict],
-    tools: list | None = None
+	model: str,
+	messages: list[dict],
+	tools: list | None = None
 ) -> ChatResponse:
 
-    response: ChatResponse = chat(
-        model=model,
-        messages=messages,
-        tools=tools,
-    )
+	response: ChatResponse = chat(
+		model=model,
+		messages=messages,
+		tools=tools,
+	)
 
-    return response
+	return response
 
 
 def execute_tools(
-    messages: list[dict],
-    response: ChatResponse,
-    tools: dict
+	messages: list[dict],
+	response: ChatResponse,
+	tools: dict
 ) -> None:
 
-    messages.append(response.message)
+	messages.append(response.message)
 
-    for tool_call in response.message.tool_calls:
+	for tool_call in response.message.tool_calls:
 
-        function_name = tool_call.function.name
-        function_args = tool_call.function.arguments
+		function_name = tool_call.function.name
+		function_args = tool_call.function.arguments
 
-        try:
-            tool_result = tools[function_name](**function_args)
-        except Exception as e:
-            tool_result = f"Tool error: {e}"
+		print("-------------")
+		print("Tool:", function_name)
+		print("Arguments:", function_args)
 
-        messages.append({
-            "role": "tool",
-            "tool_name": function_name,
-            "content": str(tool_result)
-        })
+		if function_name not in tools:
+			tool_result = (
+				f"Tool error: unknown tool '{function_name}'"
+			)
+		elif any(
+			isinstance(value, dict)
+			for value in function_args.values()
+		):
+			tool_result = (
+				"Tool error: arguments must contain actual "
+				"values, not another tool call. "
+				"Execute the inner tool first."
+			)
+		else:
+			try:
+				tool_result = tools[function_name](
+					**function_args
+				)
+			except Exception as e:
+				tool_result = f"Tool error: {e}"
+
+		messages.append({
+			"role": "tool",
+			"tool_name": function_name,
+			"content": str(tool_result)
+		})
 
 
 def main():
 
-    logger, log_file = setup_logger()
+	logger, log_file = setup_logger()
 
-    model = "qwen3:8b"
+	model = "qwen3:8b"
 
-    tools = {
-        "add": add,
-        "subtract": subtract,
-        "multiply": multiply,
-        "divide": divide
-    }
+	tools = {
+		"add": add,
+		"subtract": subtract,
+		"multiply": multiply,
+		"divide": divide
+	}
 
-    messages = [
+	messages = [
 		{
 			"role": "system",
 			"content": """
@@ -110,49 +130,49 @@ def main():
 		}
 	]
 
-    log_messages(messages)
+	log_messages(messages)
 
-    while True:
+	while True:
 
-        inp = input("User: ")
+		inp = input("User: ")
 
-        if inp == "/quit":
-            break
+		if inp == "/quit":
+			break
 
-        messages.append({
-            "role": "user",
-            "content": inp
-        })
+		messages.append({
+			"role": "user",
+			"content": inp
+		})
 
-        log_messages(messages)
+		log_messages(messages)
 
-        while True:
+		while True:
 
-            response = ask_llm(
-                model,
-                messages,
-                list(tools.values())
-            )
+			response = ask_llm(
+				model,
+				messages,
+				list(tools.values())
+			)
 
-            if response.message.tool_calls:
+			if response.message.tool_calls:
 
-                execute_tools(
-                    messages,
-                    response,
-                    tools
-                )
+				execute_tools(
+					messages,
+					response,
+					tools
+				)
 
-                log_messages(messages)
+				log_messages(messages)
 
-            else:
+			else:
 
-                messages.append(response.message)
+				messages.append(response.message)
 
-                log_messages(messages)
+				log_messages(messages)
 
-                print(f"LLM: {response.message.content}\n")
-                break
+				print(f"LLM: {response.message.content}\n")
+				break
 
 
 if __name__ == "__main__":
-    main()
+	main()
