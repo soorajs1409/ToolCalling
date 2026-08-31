@@ -4,9 +4,11 @@ from agent.tool_executor import execute_tools
 from utils import log_messages, setup_logger
 
 class Agent:
-	def __init__(self, model: str, tools: dict, system_prompt: str):
+	def __init__(self, model: str, tools_meta: dict, system_prompt: str):
 		self.model = model
-		self.tools = tools
+		self.tools_meta = tools_meta
+		self.tools = [tool["function"] for tool in tools_meta.values()]
+	
 
 		self.messages = [
 			{
@@ -28,7 +30,7 @@ class Agent:
 			response = ask_llm(
 				self.model,
 				self.messages,
-				list(self.tools.values())
+				self.tools
 			)
 
 			if not response.message.tool_calls:
@@ -42,5 +44,5 @@ class Agent:
 			execute_tools(
 				self.messages,
 				response,
-				self.tools
+				self.tools_meta
 			)

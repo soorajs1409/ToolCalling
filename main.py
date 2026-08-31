@@ -26,24 +26,23 @@ SYSTEM_PROMPT = """
 
 
 def main():
+	agent = Agent(
+		model="qwen3:8b",
+		tools_meta=TOOLS,
+		system_prompt=SYSTEM_PROMPT
+	)
 
-    agent = Agent(
-        model="qwen3:8b",
-        tools=TOOLS,
-        system_prompt=SYSTEM_PROMPT
-    )
+	while True:
 
-    while True:
+		user_input = input("User: ")
 
-        user_input = input("User: ")
+		if user_input == "/quit":
+			break
 
-        if user_input == "/quit":
-            break
+		response = agent.run(user_input)
 
-        response = agent.run(user_input)
-
-        print(f"LLM: {response}\n")
+		print(f"LLM: {response}\n")
 
 
 if __name__ == "__main__":
-    main()
+	main()

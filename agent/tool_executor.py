@@ -38,37 +38,26 @@ def execute_tools(
 			)
 
 		else:
-
 			try:
+				tool = tools[function_name]
+				function = tool["function"]
+				arg_schema = tool["arg_schema"]
 
-				if function_name in {
-					"add",
-					"subtract",
-					"multiply",
-					"divide"
-				}:
+				if arg_schema is not None:
+					validated_args = arg_schema(**function_args)
 
-					numbers = TwoNumbers(**function_args)
-
-					tool_result = tools[function_name](
-						numbers.a,
-						numbers.b
+					tool_result = function(
+						**validated_args.model_dump()
 					)
 
 				else:
-
-					tool_result = tools[function_name](
-						**function_args
-					)
+					tool_result = function()
 
 			except ValidationError as e:
-
 				tool_result = (
 					f"Invalid arguments: {e}"
 				)
-
 			except Exception as e:
-
 				tool_result = (
 					f"Tool error: {e}"
 				)
